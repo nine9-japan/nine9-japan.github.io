@@ -134,6 +134,8 @@
       width: 130px;
       height: 130px;
       pointer-events: auto;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     .peek-character {
       position: absolute;
@@ -145,6 +147,8 @@
       background: transparent;
       cursor: pointer;
       pointer-events: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       opacity: 0;
       transform-origin: 85% 30%;
       transform: translate(115%, -70%) rotate(-26deg);
@@ -165,6 +169,17 @@
       height: auto;
       user-select: none;
       -webkit-user-drag: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .peek-character.is-booping img {
+        animation: peek-tap-boop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+    }
+    @keyframes peek-tap-boop {
+      0% { transform: scale(1); }
+      35% { transform: translateY(-7px) scale(1.06) rotate(3deg); }
+      70% { transform: translateY(1px) scale(0.97) rotate(-1deg); }
+      100% { transform: scale(1); }
     }
     .peek-zone:hover .peek-character,
     .peek-zone:focus-within .peek-character,
@@ -416,11 +431,23 @@
     // Top-right peeking character interaction and circular transition to edit.html
     (function setupEditPeek() {
       const TRANSITION_KEY = "nine9-edit-transition";
+      const REQUIRED_TAPS = 3;
+      const TAP_RESET_MS = 2500;
       const zone = document.getElementById("peek-zone");
       const hotspot = document.getElementById("peek-hotspot");
       const button = document.getElementById("peek-character");
       const overlay = document.getElementById("page-transition");
       let isTransitioning = false;
+      let tapCount = 0;
+      let resetTimer = null;
+
+      function resetTaps() {
+        tapCount = 0;
+        if (resetTimer !== null) {
+          window.clearTimeout(resetTimer);
+          resetTimer = null;
+        }
+      }
 
       // Support touch devices by toggling peek visibility on hotspot tap
       hotspot.addEventListener("pointerdown", (event) => {
@@ -428,14 +455,32 @@
           zone.classList.add("is-open");
         }
       });
+      zone.addEventListener("mouseleave", resetTaps);
       document.addEventListener("pointerdown", (event) => {
         if (!zone.contains(event.target)) {
           zone.classList.remove("is-open");
+          resetTaps();
         }
       });
 
       button.addEventListener("click", () => {
         if (isTransitioning) return;
+
+        if (resetTimer !== null) {
+          window.clearTimeout(resetTimer);
+          resetTimer = null;
+        }
+        tapCount += 1;
+
+        if (tapCount < REQUIRED_TAPS) {
+          button.classList.remove("is-booping");
+          void button.offsetWidth;
+          button.classList.add("is-booping");
+          resetTimer = window.setTimeout(resetTaps, TAP_RESET_MS);
+          return;
+        }
+
+        resetTaps();
         isTransitioning = true;
 
         try {
@@ -455,7 +500,9 @@
       // Reset overlay state if restored from browser back-forward cache
       window.addEventListener("pageshow", () => {
         isTransitioning = false;
+        resetTaps();
         zone.classList.remove("is-open");
+        button.classList.remove("is-booping");
         overlay.classList.remove("is-entering");
         overlay.setAttribute("aria-hidden", "true");
       });

@@ -6,6 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>My Links</title>
   <style>
+    :root {
+      --hair-color: #d3dee9;
+    }
     * {
       box-sizing: border-box;
       margin: 0;
@@ -112,6 +115,165 @@
       font-size: 0.8rem;
       color: #6b7280;
     }
+
+    /* Top-right peeking character trigger */
+    .peek-zone {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 260px;
+      height: 320px;
+      overflow: hidden;
+      z-index: 900;
+      pointer-events: none;
+    }
+    .peek-hotspot {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 130px;
+      height: 130px;
+      pointer-events: auto;
+    }
+    .peek-character {
+      position: absolute;
+      top: 8px;
+      right: -14px;
+      width: 172px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: 85% 30%;
+      transform: translate(115%, -70%) rotate(-26deg);
+      filter: drop-shadow(0 8px 18px rgba(17, 24, 39, 0.14));
+      transition: opacity 0.2s ease;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .peek-character {
+        transition:
+          transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1),
+          opacity 0.22s ease,
+          filter 0.2s ease;
+      }
+    }
+    .peek-character img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .peek-zone:hover .peek-character,
+    .peek-zone:focus-within .peek-character,
+    .peek-zone.is-open .peek-character {
+      pointer-events: auto;
+      opacity: 1;
+      transform: translate(16%, 2%) rotate(-14deg);
+    }
+    .peek-zone .peek-character:hover,
+    .peek-zone .peek-character:focus-visible {
+      transform: translate(10%, 5%) rotate(-10deg) scale(1.04);
+      filter: drop-shadow(0 12px 22px rgba(17, 24, 39, 0.2));
+    }
+    .peek-character:focus-visible {
+      outline: 2px solid #1e293b;
+      outline-offset: 4px;
+      border-radius: 16px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .peek-character {
+        transform: translate(16%, 2%) rotate(-14deg);
+      }
+      .peek-zone .peek-character:hover,
+      .peek-zone .peek-character:focus-visible {
+        transform: translate(16%, 2%) rotate(-14deg);
+      }
+    }
+    @media (max-width: 640px) {
+      .peek-zone {
+        width: 200px;
+        height: 255px;
+      }
+      .peek-hotspot {
+        width: 96px;
+        height: 96px;
+      }
+      .peek-character {
+        top: 6px;
+        width: 132px;
+      }
+    }
+
+    /* Fullscreen circular hair-color transition overlay */
+    .page-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background-color: var(--hair-color);
+      visibility: hidden;
+      pointer-events: none;
+      clip-path: circle(0% at 100% 0%);
+    }
+    .page-transition.is-entering {
+      visibility: visible;
+      pointer-events: auto;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .page-transition.is-entering {
+        animation: edit-circle-cover 0.68s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page-transition {
+        clip-path: none;
+        opacity: 0;
+      }
+      .page-transition.is-entering {
+        animation: edit-fade-cover 0.22s ease forwards;
+      }
+    }
+    .page-transition-label {
+      font-size: clamp(1.75rem, 4.5vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #1e293b;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    .page-transition.is-entering .page-transition-label {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.3s ease 0.24s, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.24s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page-transition-label {
+        transform: none;
+      }
+      .page-transition.is-entering .page-transition-label {
+        transition: opacity 0.18s ease 0.05s;
+      }
+    }
+    @keyframes edit-circle-cover {
+      from {
+        clip-path: circle(0% at 100% 0%);
+      }
+      to {
+        clip-path: circle(155vmax at 100% 0%);
+      }
+    }
+    @keyframes edit-fade-cover {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
   </style>
 </head>
 <body>
@@ -129,6 +291,23 @@
 
     <a class="edit" href="edit.html">リンクとリリースノートを編集</a>
   </main>
+
+  <div class="peek-zone" id="peek-zone">
+    <div class="peek-hotspot" id="peek-hotspot" aria-hidden="true"></div>
+    <button
+      type="button"
+      class="peek-character"
+      id="peek-character"
+      aria-label="Edit pages"
+      title="Edit pages"
+    >
+      <img src="assets/peek-character.png" alt="" width="420" height="580" decoding="async">
+    </button>
+  </div>
+
+  <div class="page-transition" id="page-transition" aria-hidden="true">
+    <span class="page-transition-label">Edit pages</span>
+  </div>
 
   <script>
     // リンクの中身は links.txt にあります。このファイルは触らなくて大丈夫です。
@@ -233,6 +412,54 @@
 
     renderLinks();
     renderReleases();
+
+    // Top-right peeking character interaction and circular transition to edit.html
+    (function setupEditPeek() {
+      const TRANSITION_KEY = "nine9-edit-transition";
+      const zone = document.getElementById("peek-zone");
+      const hotspot = document.getElementById("peek-hotspot");
+      const button = document.getElementById("peek-character");
+      const overlay = document.getElementById("page-transition");
+      let isTransitioning = false;
+
+      // Support touch devices by toggling peek visibility on hotspot tap
+      hotspot.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "mouse") {
+          zone.classList.add("is-open");
+        }
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!zone.contains(event.target)) {
+          zone.classList.remove("is-open");
+        }
+      });
+
+      button.addEventListener("click", () => {
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        try {
+          sessionStorage.setItem(TRANSITION_KEY, String(Date.now()));
+        } catch {}
+
+        overlay.setAttribute("aria-hidden", "false");
+        overlay.classList.add("is-entering");
+
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const navigateDelayMs = reduceMotion ? 600 : 1120;
+        window.setTimeout(() => {
+          window.location.href = "edit.html";
+        }, navigateDelayMs);
+      });
+
+      // Reset overlay state if restored from browser back-forward cache
+      window.addEventListener("pageshow", () => {
+        isTransitioning = false;
+        zone.classList.remove("is-open");
+        overlay.classList.remove("is-entering");
+        overlay.setAttribute("aria-hidden", "true");
+      });
+    })();
   </script>
 </body>
 </html>

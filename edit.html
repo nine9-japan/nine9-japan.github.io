@@ -5,15 +5,167 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>My Links を編集</title>
+  <script>
+    // Apply pre-paint transition class when arriving from index.html character click
+    (function () {
+      try {
+        const raw = sessionStorage.getItem("nine9-edit-transition");
+        if (raw && Date.now() - Number(raw) < 15000) {
+          document.documentElement.classList.add("from-edit-transition");
+          sessionStorage.removeItem("nine9-edit-transition");
+        }
+      } catch {}
+    })();
+  </script>
   <style>
+    :root {
+      --hair-color: #d3dee9;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
       background: #fafafa;
       color: #111827;
+      min-height: 100vh;
+    }
+    html.from-edit-transition body {
+      background: var(--hair-color);
+      overflow: hidden;
+    }
+    .transition-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      place-items: center;
+      background-color: var(--hair-color);
+    }
+    html.from-edit-transition .transition-backdrop {
+      display: grid;
+    }
+    .transition-backdrop-label {
+      font-size: clamp(1.75rem, 4.5vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #1e293b;
+    }
+    .page-shell {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      background: #fafafa;
       padding: 32px 20px 64px;
     }
+    html.from-edit-transition .page-shell {
+      clip-path: circle(0% at 100% 0%);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      html.from-edit-transition.is-revealing .page-shell {
+        animation: edit-circle-reveal 0.78s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html.from-edit-transition .page-shell {
+        clip-path: none;
+        opacity: 0;
+      }
+      html.from-edit-transition.is-revealing .page-shell {
+        animation: edit-fade-reveal 0.24s ease forwards;
+      }
+    }
+    @keyframes edit-circle-reveal {
+      from {
+        clip-path: circle(0% at 100% 0%);
+      }
+      to {
+        clip-path: circle(155vmax at 100% 0%);
+      }
+    }
+    @keyframes edit-fade-reveal {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
     main { max-width: 640px; margin: 0 auto; }
+    [hidden] { display: none !important; }
+    .auth-gate {
+      max-width: 400px;
+      margin: 48px auto 0;
+    }
+    .auth-card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-top: 4px solid var(--hair-color);
+      border-radius: 16px;
+      padding: 24px 22px 22px;
+      box-shadow: 0 6px 24px rgba(17, 24, 39, 0.04);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .auth-card.is-shaking {
+        animation: auth-shake 0.34s ease;
+      }
+    }
+    @keyframes auth-shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .auth-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #334155;
+      background: var(--hair-color);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .auth-card h1 {
+      font-size: 1.25rem;
+      margin-bottom: 6px;
+    }
+    .auth-card .sub {
+      margin: 0 0 20px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+    .password-field {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .password-field input {
+      margin-bottom: 0;
+      padding-right: 68px;
+    }
+    .toggle-password {
+      position: absolute;
+      right: 8px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 7px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      color: #374151;
+    }
+    .toggle-password:hover {
+      background: #f3f4f6;
+      border-color: #d1d5db;
+    }
+    .auth-error {
+      min-height: 1.3em;
+      font-size: 0.85rem;
+      color: #b91c1c;
+      margin: 2px 0 12px;
+    }
+    .auth-submit {
+      width: 100%;
+    }
     h1 { font-size: 1.35rem; letter-spacing: -0.01em; }
     .sub { color: #6b7280; font-size: 0.9rem; margin: 6px 0 24px; }
     .card {
@@ -85,8 +237,46 @@
   </style>
 </head>
 <body>
-  <main>
-    <h1>My Links を編集</h1>
+  <div class="transition-backdrop" id="transition-backdrop" aria-hidden="true">
+    <span class="transition-backdrop-label">Edit pages</span>
+  </div>
+
+  <div class="page-shell" id="page-shell">
+    <main>
+      <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+        <div class="auth-card" id="auth-card">
+          <span class="auth-badge">EDIT PAGES</span>
+          <h1 id="auth-title">パスワードを入力</h1>
+          <p class="sub">編集画面を表示するにはパスワードが必要です。</p>
+          <form id="auth-form" novalidate>
+            <label for="edit-password">パスワード</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="edit-password"
+                name="password"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                required
+                placeholder="パスワードを入力"
+              >
+              <button
+                type="button"
+                id="toggle-password"
+                class="toggle-password"
+                aria-label="パスワードを表示"
+                aria-pressed="false"
+              >表示</button>
+            </div>
+            <p id="auth-error" class="auth-error" role="alert"></p>
+            <button type="submit" class="primary auth-submit" id="auth-submit">編集画面を開く</button>
+          </form>
+        </div>
+        <a class="back" href="./">← リンク集に戻る</a>
+      </section>
+
+      <div id="editor-view" hidden>
+        <h1>My Links を編集</h1>
     <p class="sub">リンクとリリースノートを直して、保存するだけです。</p>
 
     <h2 style="margin-top:0">リンク</h2>
@@ -131,8 +321,10 @@
       </div>
     </details>
 
-    <a class="back" href="./">← リンク集に戻る</a>
-  </main>
+        <a class="back" href="./">← リンク集に戻る</a>
+      </div>
+    </main>
+  </div>
 
   <script>
     const OWNER = "nine9-japan";
@@ -140,6 +332,8 @@
     const PATH = "links.txt";
     const RELEASE_PATH = "releases.txt";
     const TOKEN_KEY = "my-links-github-token";
+    const AUTH_SALT = "nine9-edit-v1:";
+    const AUTH_HASH = "82662b22c727641de3601601ee34e87bfa529f23c1f28a2e20ac9205859a1487";
     const HEADER = [
       "# ここを編集するだけで、リンク集が変わります。",
       "# 1行に1つ「タイトル | URL」の形で書いてください。",
@@ -414,21 +608,172 @@
       setStatus("保存済みトークンを消しました。");
     });
 
-    Promise.all(["links.txt", "releases.txt"].map((path) =>
-      fetch(path, { cache: "no-store" }).then((response) => {
-        if (!response.ok) throw new Error(response.status);
-        return response.text();
-      })
-    ))
-      .then(([linksText, releasesText]) => {
-        links = parseLinks(linksText);
-        releases = parseReleases(releasesText);
-        render();
-        renderReleases();
-        setStatus(getToken() ? "" : "編集はそのままできます。保存のときにトークン設定が必要です。");
-        if (!getToken()) document.getElementById("token-details").open = true;
-      })
-      .catch(() => setStatus("リンクかリリースノートを読み込めませんでした。", true));
+    let editorLoaded = false;
+
+    function loadEditorData() {
+      if (editorLoaded) return;
+      editorLoaded = true;
+      Promise.all(["links.txt", "releases.txt"].map((path) =>
+        fetch(path, { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error(response.status);
+          return response.text();
+        })
+      ))
+        .then(([linksText, releasesText]) => {
+          links = parseLinks(linksText);
+          releases = parseReleases(releasesText);
+          render();
+          renderReleases();
+          setStatus(getToken() ? "" : "編集はそのままできます。保存のときにトークン設定が必要です。");
+          if (!getToken()) document.getElementById("token-details").open = true;
+        })
+        .catch(() => setStatus("リンクかリリースノートを読み込めませんでした。", true));
+    }
+
+    // Pure-JS SHA-256 fallback for non-secure local preview contexts
+    function sha256Fallback(message) {
+      const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      const bytes = Array.from(new TextEncoder().encode(message));
+      const bitLen = bytes.length * 8;
+      bytes.push(0x80);
+      while ((bytes.length % 64) !== 56) bytes.push(0);
+      for (let i = 7; i >= 0; i--) bytes.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
+      let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+      const rotr = (v, n) => (v >>> n) | (v << (32 - n));
+      for (let offset = 0; offset < bytes.length; offset += 64) {
+        const W = new Array(64);
+        for (let i = 0; i < 16; i++) {
+          W[i] = ((bytes[offset + i * 4] << 24) | (bytes[offset + i * 4 + 1] << 16) |
+                  (bytes[offset + i * 4 + 2] << 8) | bytes[offset + i * 4 + 3]) >>> 0;
+        }
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+          const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+          W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        H = H.map((val, idx) => (val + [a, b, c, d, e, f, g, h][idx]) >>> 0);
+      }
+      return H.map((val) => val.toString(16).padStart(8, "0")).join("");
+    }
+
+    async function sha256Hex(message) {
+      if (window.crypto && window.crypto.subtle) {
+        const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(message));
+        return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return sha256Fallback(message);
+    }
+
+    // Circular reveal from top-right corner when arriving from index.html transition
+    (function setupEntryReveal() {
+      const root = document.documentElement;
+      const shell = document.getElementById("page-shell");
+      const backdrop = document.getElementById("transition-backdrop");
+      const passwordInput = document.getElementById("edit-password");
+
+      if (!root.classList.contains("from-edit-transition")) {
+        backdrop.hidden = true;
+        passwordInput.focus();
+        return;
+      }
+
+      let finished = false;
+      const finishReveal = () => {
+        if (finished) return;
+        finished = true;
+        root.classList.remove("from-edit-transition", "is-revealing");
+        backdrop.hidden = true;
+        passwordInput.focus();
+      };
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const startDelayMs = reduceMotion ? 40 : 120;
+      const fallbackMs = reduceMotion ? 450 : 1100;
+
+      shell.addEventListener("animationend", finishReveal, { once: true });
+      window.setTimeout(() => {
+        requestAnimationFrame(() => {
+          root.classList.add("is-revealing");
+        });
+      }, startDelayMs);
+      window.setTimeout(finishReveal, fallbackMs);
+    })();
+
+    // Mandatory password gate before displaying the editor view
+    (function setupPasswordGate() {
+      const gate = document.getElementById("auth-gate");
+      const card = document.getElementById("auth-card");
+      const form = document.getElementById("auth-form");
+      const input = document.getElementById("edit-password");
+      const toggle = document.getElementById("toggle-password");
+      const errorEl = document.getElementById("auth-error");
+      const submitBtn = document.getElementById("auth-submit");
+      const editorView = document.getElementById("editor-view");
+
+      toggle.addEventListener("click", () => {
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        toggle.textContent = isHidden ? "隠す" : "表示";
+        toggle.setAttribute("aria-label", isHidden ? "パスワードを隠す" : "パスワードを表示");
+        toggle.setAttribute("aria-pressed", String(isHidden));
+        input.focus();
+      });
+
+      input.addEventListener("input", () => {
+        if (errorEl.textContent) errorEl.textContent = "";
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const candidate = input.value;
+        if (!candidate) {
+          errorEl.textContent = "パスワードを入力してください。";
+          input.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        try {
+          const hash = await sha256Hex(AUTH_SALT + candidate);
+          if (hash === AUTH_HASH) {
+            errorEl.textContent = "";
+            input.value = "";
+            gate.hidden = true;
+            editorView.hidden = false;
+            loadEditorData();
+          } else {
+            errorEl.textContent = "パスワードが違います。";
+            card.classList.remove("is-shaking");
+            void card.offsetWidth;
+            card.classList.add("is-shaking");
+            input.select();
+            input.focus();
+          }
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
   </script>
 </body>
 </html>

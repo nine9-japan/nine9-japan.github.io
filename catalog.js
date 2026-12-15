@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const MAX_IMAGES = 4;
   const config = {
     site: {
       path: 'links.txt',
@@ -29,9 +30,19 @@
     }
   }
 
+  function cleanImages(value) {
+    if (!Array.isArray(value)) return [];
+    return value.filter((image) => image && typeof image.src === 'string' &&
+      /^assets\/catalog-images\/[0-9a-f]{64}\.(webp|png)$/.test(image.src))
+      .slice(0, MAX_IMAGES)
+      .map(({ src, alt }) => ({ src, alt: typeof alt === 'string' ? alt.trim().slice(0, 180) : '' }));
+  }
+
   function clean(kind, input) {
     const record = Object.fromEntries(config[kind].keys.map((key) =>
       [key, typeof input[key] === 'string' ? input[key].trim() : '']));
+    const images = cleanImages(input.images);
+    if (images.length) record.images = images;
     if (kind === 'site') return record.title && webUrl(record.url) ? record : null;
     return /^\d{4}-\d{2}-\d{2}$/.test(record.date) && record.app && record.body ? record : null;
   }
@@ -78,10 +89,14 @@
       ...records.map((item) => JSON.stringify({ id: item.id, ...clean(kind, item) })), ''].join('\n');
   }
 
-  async function load(kind) {
+  async function fetchText(kind) {
     const response = await fetch(config[kind].path, { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
-    return parse(kind, await response.text());
+    return response.text();
+  }
+
+  async function load(kind) {
+    return parse(kind, await fetchText(kind));
   }
 
   function detailUrl(kind, id) {
@@ -93,5 +108,5 @@
     return chars.length > 110 ? chars.slice(0, 110).join('') + '…' : chars.join('');
   }
 
-  globalThis.Catalog = Object.freeze({ webUrl, clean, parse, freshId, serialize, load, detailUrl, excerpt });
+  globalThis.Catalog = Object.freeze({ MAX_IMAGES, webUrl, clean, parse, freshId, serialize, fetchText, load, detailUrl, excerpt });
 })();

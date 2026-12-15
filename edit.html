@@ -234,6 +234,12 @@
     textarea { min-height: 76px; resize: vertical; line-height: 1.6; }
     .back { display: inline-block; margin-top: 24px; font-size: 0.85rem; color: #6b7280; }
     code { font-size: 0.85em; background: #f3f4f6; padding: 1px 5px; border-radius: 5px; }
+    .image-editor { margin: 14px 0; padding: 12px; border: 1px solid #d1d5db; border-radius: 9px; min-width: 0; }
+    .image-editor legend { padding-inline: 5px; font-size: .88rem; font-weight: 600; }
+    .image-editor-row { margin-bottom: 12px; overflow-wrap: anywhere; }
+    .image-editor img { display: block; max-width: min(100%, 220px); max-height: 140px; object-fit: contain; border-radius: 6px; }
+    .image-editor input[type="file"] { display: block; max-width: 100%; margin-top: 5px; }
+    .image-editor .sub { margin: 4px 0 0; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -278,6 +284,7 @@
       <div id="editor-view" hidden>
         <h1>My Links を編集</h1>
     <p class="sub">リンクとリリースノートを直して、保存するだけです。</p>
+    <p class="sub">画像は各ページ4枚まで（JPEG・PNG・WebP、1枚12 MB以下）。保存すると画像も公開されます。ページから外しても画像URLとGitHubの履歴には残るため、個人情報が写った画像は追加しないでください。</p>
 
     <h2 style="margin-top:0">リンク</h2>
     <p class="sub" style="margin-bottom:14px">タイトル・URL・紹介文を設定できます。紹介文はサイトを開く前のページに表示されます。</p>
@@ -326,7 +333,9 @@
     </main>
   </div>
 
-  <script src="catalog.js"></script>
+  <script src="catalog.js?v=images-1"></script>
+  <script src="editor-images.js"></script>
+  <script src="catalog-publish.js"></script>
   <script>
     const OWNER = "nine9-japan";
     const REPO = "nine9-japan.github.io";
@@ -338,6 +347,7 @@
     let links = [];
     let releases = [];
     let memoryToken = "";
+    let baseline = [];
 
     const list = document.getElementById("list");
     const releaseList = document.getElementById("release-list");
@@ -412,7 +422,7 @@
         });
 
         actions.append(up, down, remove);
-        card.append(titleLabel, title, urlLabel, url, descLabel, description, actions);
+        card.append(titleLabel, title, urlLabel, url, descLabel, description, EditorImages.render(link), actions);
         list.append(card);
       });
     }
@@ -458,20 +468,13 @@
         remove.type = "button"; remove.className = "danger"; remove.textContent = "削除";
         remove.addEventListener("click", () => { releases.splice(index, 1); renderReleases(); });
         actions.append(up, down, remove);
-        card.append(actions);
+        card.append(EditorImages.render(release), actions);
         releaseList.append(card);
       });
     }
 
     function getToken() {
       return memoryToken || localStorage.getItem(TOKEN_KEY) || "";
-    }
-
-    function toBase64(text) {
-      const bytes = new TextEncoder().encode(text);
-      let binary = "";
-      bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-      return btoa(binary);
     }
 
     async function github(path, options = {}) {
@@ -492,6 +495,10 @@
     }
 
     async function save() {
+      if (EditorImages.busy()) {
+        setStatus("画像の準備が終わってから保存してください。", true);
+        return;
+      }
       const cleaned = links.map((entry) => Catalog.clean("site", entry));
       if (cleaned.some((entry) => !entry)) {
         setStatus("すべてのリンクにタイトルと有効なHTTP(S) URLを入れてください。", true);
@@ -513,18 +520,22 @@
 
       const button = document.getElementById("save");
       button.disabled = true;
+      const locked = [list, releaseList, document.getElementById("add"), document.getElementById("add-release"), document.getElementById("token-details")];
+      for (const element of locked) element.inert = true;
       setStatus("保存中…");
       try {
-        const saveFile = async (path, content, message) => {
-          const current = await github(`/repos/${OWNER}/${REPO}/contents/${path}?ref=main`);
-          await github(`/repos/${OWNER}/${REPO}/contents/${path}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, content: toBase64(content), sha: current.sha, branch: "main" })
-          });
-        };
-        await saveFile(PATH, Catalog.serialize("site", normalizedLinks), "Update links");
-        await saveFile(RELEASE_PATH, Catalog.serialize("release", normalizedReleases), "Update release notes");
+        const next = [Catalog.serialize("site", normalizedLinks), Catalog.serialize("release", normalizedReleases)];
+        const uploads = new Map();
+        for (const item of [...normalizedLinks, ...normalizedReleases]) {
+          for (const image of item.images ?? []) {
+            const bytes = EditorImages.bytes(image.src);
+            if (bytes) uploads.set(image.src, bytes);
+          }
+        }
+        await CatalogPublish.publish(github, `/repos/${OWNER}/${REPO}`, "main",
+          [PATH, RELEASE_PATH].map((path, i) => ({ path, before: baseline[i], after: next[i] })), uploads);
+        baseline = next;
+        EditorImages.clear();
         links = normalizedLinks;
         releases = normalizedReleases;
         render();
@@ -533,6 +544,7 @@
       } catch (error) {
         setStatus(`保存できませんでした：${error.message}`, true);
       } finally {
+        for (const element of locked) element.inert = false;
         button.disabled = false;
       }
     }
@@ -576,10 +588,11 @@
     function loadEditorData() {
       if (editorLoaded) return;
       editorLoaded = true;
-      Promise.all([Catalog.load("site"), Catalog.load("release")])
+      Promise.all([Catalog.fetchText("site"), Catalog.fetchText("release")])
         .then(([currentLinks, currentReleases]) => {
-          links = currentLinks;
-          releases = currentReleases;
+          baseline = [currentLinks, currentReleases];
+          links = Catalog.parse("site", currentLinks);
+          releases = Catalog.parse("release", currentReleases);
           render();
           renderReleases();
           document.getElementById("save").disabled = false;

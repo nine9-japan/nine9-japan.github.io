@@ -36,6 +36,26 @@
       meta.append(date, entry.app);
       meta.hidden = false;
     }
+    if (entry.images?.length) {
+      const gallery = document.createElement('div');
+      gallery.className = 'detail-gallery';
+      for (const { src, alt } of entry.images) {
+        const figure = document.createElement('figure');
+        const image = document.createElement('img');
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.alt = alt;
+        image.src = src;
+        image.addEventListener('error', () => {
+          const fallback = document.createElement('p');
+          fallback.textContent = alt ? '画像を表示できません：' + alt : '画像を表示できません。';
+          figure.replaceChildren(fallback);
+        }, { once: true });
+        figure.append(image);
+        gallery.append(figure);
+      }
+      body.after(gallery);
+    }
     document.getElementById('content').hidden = false;
     message.hidden = true;
   } catch {

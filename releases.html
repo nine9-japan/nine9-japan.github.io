@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>リリースノート | My Links</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: #fafafa;
+      color: #111827;
+      padding: 48px 24px 64px;
+    }
+    main { max-width: 640px; margin: 0 auto; }
+    .kicker { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; color: #6b7280; }
+    h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 6px 0 8px; }
+    .sub { color: #6b7280; font-size: 0.92rem; margin-bottom: 28px; }
+    .release {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+    .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    .date { font-size: 0.82rem; color: #6b7280; }
+    .app {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+    }
+    .body { line-height: 1.75; }
+    .message { color: #6b7280; font-size: 0.92rem; }
+    .links { display: flex; gap: 18px; margin-top: 28px; }
+    .links a { color: #6b7280; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">RELEASE NOTES</p>
+    <h1>更新履歴</h1>
+    <p class="sub">アプリ全体のお知らせです。</p>
+    <div id="list"></div>
+    <p class="message" id="message">読み込み中…</p>
+    <div class="links">
+      <a href="./">← My Linksに戻る</a>
+      <a href="edit.html">編集</a>
+    </div>
+  </main>
+
+  <script>
+    function parseReleases(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => {
+          const parts = line.split("|").map((part) => part.trim());
+          if (parts.length < 3) return null;
+          const [date, app, ...rest] = parts;
+          const body = rest.join(" | ");
+          return date && app && body ? { date, app, body } : null;
+        })
+        .filter(Boolean);
+    }
+
+    async function render() {
+      const list = document.getElementById("list");
+      const message = document.getElementById("message");
+      try {
+        const response = await fetch("releases.txt", { cache: "no-store" });
+        if (!response.ok) throw new Error(response.status);
+        const releases = parseReleases(await response.text());
+        if (releases.length === 0) {
+          message.textContent = "まだお知らせはありません。";
+          return;
+        }
+        for (const release of releases) {
+          const item = document.createElement("article");
+          item.className = "release";
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const date = document.createElement("span");
+          date.className = "date";
+          date.textContent = release.date;
+          const app = document.createElement("span");
+          app.className = "app";
+          app.textContent = release.app;
+          const body = document.createElement("p");
+          body.className = "body";
+          body.textContent = release.body;
+          meta.append(date, app);
+          item.append(meta, body);
+          list.append(item);
+        }
+        message.remove();
+      } catch {
+        message.textContent = "リリースノートを読み込めませんでした。";
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

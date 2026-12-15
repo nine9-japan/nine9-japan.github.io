@@ -6,3 +6,4 @@
 大学ノート庫 | https://nine9-japan.github.io/university-notes-pages/
 RecordingNote | https://nine9-japan.github.io/recordingnote/
 シンプル録音（SimpleRecorder Web） | https://nine9-japan.github.io/simple-recorder-web/
+Sollete(Discord用bot) | https://discord.com/oauth2/authorize?client_id=1579392019610996752&permissions=8&integration_type=0&scope=bot

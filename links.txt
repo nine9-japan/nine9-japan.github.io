@@ -1,0 +1,8 @@
+# ここを編集するだけで、リンク集が変わります。
+# 1行に1つ「タイトル | URL」の形で書いてください。
+# 行を増やす＝リンク追加、行を消す＝削除、行の順番＝表示の順番です。
+# # で始まる行と空行は無視されます。
+
+大学ノート庫 | https://nine9-japan.github.io/university-notes-pages/
+RecordingNote | https://nine9-japan.github.io/recordingnote/
+シンプル録音（SimpleRecorder Web） | https://nine9-japan.github.io/simple-recorder-web/

@@ -1,9 +1,7 @@
-# ここを編集するだけで、リンク集が変わります。
-# 1行に1つ「タイトル | URL」の形で書いてください。
-# 行を増やす＝リンク追加、行を消す＝削除、行の順番＝表示の順番です。
-# # で始まる行と空行は無視されます。
+# リンク集。編集画面からタイトル・URL・紹介文を変更できます。
+# 1行に1件のJSON。idは詳細ページのURLに使われます。
 
-大学ノート庫 | https://nine9-japan.github.io/university-notes-pages/
-RecordingNote | https://nine9-japan.github.io/recordingnote/
-シンプル録音（SimpleRecorder Web） | https://nine9-japan.github.io/simple-recorder-web/
-Sollete(Discord用bot) | https://discord.com/oauth2/authorize?client_id=1579392019610996752&permissions=8&integration_type=0&scope=bot
+{"id":"site-10qyawk","title":"大学ノート庫","url":"https://nine9-japan.github.io/university-notes-pages/","description":"大学の講義ノートを探して読めるサイトです。授業の振り返りや復習に使えます。"}
+{"id":"site-xqm0jy","title":"RecordingNote","url":"https://nine9-japan.github.io/recordingnote/","description":"講義の録音を文字起こしし、あとから読み返せるノートにまとめるためのツールです。"}
+{"id":"site-8k34e3","title":"シンプル録音（SimpleRecorder Web）","url":"https://nine9-japan.github.io/simple-recorder-web/","description":"ブラウザから音声を録音するシンプルなツールです。講義やメモの録音に使えます。"}
+{"id":"site-10qxsqw","title":"Sollete(Discord用bot)","url":"https://discord.com/oauth2/authorize?client_id=1579392019610996752&permissions=8&integration_type=0&scope=bot","description":"Discordサーバーで使えるAIチャットBotです。下のボタンを押すと、Discordの招待画面を開きます。現在の招待リンクでは管理者権限が求められるので、追加する前に確認してください。"}

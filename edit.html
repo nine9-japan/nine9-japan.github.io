@@ -280,7 +280,7 @@
     <p class="sub">リンクとリリースノートを直して、保存するだけです。</p>
 
     <h2 style="margin-top:0">リンク</h2>
-    <p class="sub" style="margin-bottom:14px">タイトルとURL</p>
+    <p class="sub" style="margin-bottom:14px">タイトル・URL・紹介文を設定できます。紹介文はサイトを開く前のページに表示されます。</p>
 
     <div id="list"></div>
 
@@ -293,7 +293,7 @@
     <div id="release-list"></div>
     <div class="toolbar">
       <button type="button" id="add-release">＋ お知らせを追加</button>
-      <button type="button" class="primary" id="save">全部保存</button>
+      <button type="button" class="primary" id="save" disabled>全部保存</button>
     </div>
     <p id="status" role="status">読み込み中…</p>
 
@@ -326,6 +326,7 @@
     </main>
   </div>
 
+  <script src="catalog.js"></script>
   <script>
     const OWNER = "nine9-japan";
     const REPO = "nine9-japan.github.io";
@@ -334,21 +335,6 @@
     const TOKEN_KEY = "my-links-github-token";
     const AUTH_SALT = "nine9-edit-v1:";
     const AUTH_HASH = "82662b22c727641de3601601ee34e87bfa529f23c1f28a2e20ac9205859a1487";
-    const HEADER = [
-      "# ここを編集するだけで、リンク集が変わります。",
-      "# 1行に1つ「タイトル | URL」の形で書いてください。",
-      "# 行を増やす＝リンク追加、行を消す＝削除、行の順番＝表示の順番です。",
-      "# # で始まる行と空行は無視されます。",
-      ""
-    ].join("\n");
-    const RELEASE_HEADER = [
-      "# アプリ全体のリリースノートです。",
-      "# 1行に1つ「日付 | アプリ名 | 内容」の形で書いてください。",
-      "# 上に書いたものほど上に表示されます。",
-      "# # で始まる行と空行は無視されます。",
-      ""
-    ].join("\n");
-
     let links = [];
     let releases = [];
     let memoryToken = "";
@@ -360,22 +346,6 @@
     function setStatus(text, isError = false) {
       status.textContent = text;
       status.classList.toggle("error", isError);
-    }
-
-    function parseLinks(text) {
-      return text
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith("#"))
-        .map((line) => {
-          const separator = line.indexOf("|");
-          if (separator === -1) return null;
-          return {
-            title: line.slice(0, separator).trim(),
-            url: line.slice(separator + 1).trim()
-          };
-        })
-        .filter(Boolean);
     }
 
     function render() {
@@ -399,6 +369,15 @@
         url.value = link.url;
         url.placeholder = "https://…";
         url.addEventListener("input", () => { links[index].url = url.value; });
+
+        const descLabel = document.createElement("label");
+        descLabel.textContent = "紹介文（任意）";
+        const description = document.createElement("textarea");
+        description.value = link.description;
+        description.placeholder = "どんなサイトか、何に使えるかを書きます。";
+        description.id = "site-description-" + index;
+        descLabel.htmlFor = description.id;
+        description.addEventListener("input", () => { links[index].description = description.value; });
 
         const actions = document.createElement("div");
         actions.className = "row-actions";
@@ -433,23 +412,9 @@
         });
 
         actions.append(up, down, remove);
-        card.append(titleLabel, title, urlLabel, url, actions);
+        card.append(titleLabel, title, urlLabel, url, descLabel, description, actions);
         list.append(card);
       });
-    }
-
-    function parseReleases(text) {
-      return text
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith("#"))
-        .map((line) => {
-          const parts = line.split("|").map((part) => part.trim());
-          if (parts.length < 3) return null;
-          const [date, app, ...rest] = parts;
-          return { date, app, body: rest.join(" | ") };
-        })
-        .filter(Boolean);
     }
 
     function renderReleases() {
@@ -460,7 +425,8 @@
         const fields = [
           ["日付", "date", "date", ""],
           ["アプリ名", "text", "app", "例：シンプル録音"],
-          ["内容", "textarea", "body", "例：録音の保存を速くしました。"]
+          ["見出し（任意）", "text", "title", "例：保存速度を改善"],
+          ["変更点の詳細", "textarea", "body", "例：録音の保存を速くしました。"]
         ];
         for (const [labelText, type, key, placeholder] of fields) {
           const label = document.createElement("label");
@@ -468,6 +434,8 @@
           const input = document.createElement(type === "textarea" ? "textarea" : "input");
           if (type !== "textarea") input.type = type;
           input.value = release[key];
+          input.id = "release-" + index + "-" + key;
+          label.htmlFor = input.id;
           input.placeholder = placeholder;
           input.addEventListener("input", () => { releases[index][key] = input.value; });
           card.append(label, input);
@@ -524,23 +492,18 @@
     }
 
     async function save() {
-      const cleaned = links.map((link) => ({
-        title: link.title.trim().replaceAll("|", "｜"),
-        url: link.url.trim()
-      }));
-      if (cleaned.some((link) => !link.title || !/^https?:\/\//i.test(link.url))) {
-        setStatus("タイトルと、https:// から始まるURLを全部入れてください。", true);
+      const cleaned = links.map((entry) => Catalog.clean("site", entry));
+      if (cleaned.some((entry) => !entry)) {
+        setStatus("すべてのリンクにタイトルと有効なHTTP(S) URLを入れてください。", true);
         return;
       }
-      const cleanedReleases = releases.map((release) => ({
-        date: release.date.trim(),
-        app: release.app.trim().replaceAll("|", "｜"),
-        body: release.body.trim().replace(/\s*\n\s*/g, " ")
-      }));
-      if (cleanedReleases.some((release) => !release.date || !release.app || !release.body)) {
-        setStatus("リリースノートの日付・アプリ名・内容を全部入れてください。", true);
+      const cleanedReleases = releases.map((entry) => Catalog.clean("release", entry));
+      if (cleanedReleases.some((entry) => !entry)) {
+        setStatus("すべてのリリースノートに日付・アプリ名・変更点の詳細を入れてください。", true);
         return;
       }
+      const normalizedLinks = cleaned.map((entry, i) => ({ id: links[i].id, ...entry }));
+      const normalizedReleases = cleanedReleases.map((entry, i) => ({ id: releases[i].id, ...entry }));
       if (!getToken()) {
         document.getElementById("token-details").open = true;
         setStatus("先に下の「保存用トークンの設定」を1回だけお願いします。", true);
@@ -560,10 +523,10 @@
             body: JSON.stringify({ message, content: toBase64(content), sha: current.sha, branch: "main" })
           });
         };
-        await saveFile(PATH, HEADER + "\n" + cleaned.map((link) => `${link.title} | ${link.url}`).join("\n") + "\n", "Update links");
-        await saveFile(RELEASE_PATH, RELEASE_HEADER + "\n" + cleanedReleases.map((release) => `${release.date} | ${release.app} | ${release.body}`).join("\n") + "\n", "Update release notes");
-        links = cleaned;
-        releases = cleanedReleases;
+        await saveFile(PATH, Catalog.serialize("site", normalizedLinks), "Update links");
+        await saveFile(RELEASE_PATH, Catalog.serialize("release", normalizedReleases), "Update release notes");
+        links = normalizedLinks;
+        releases = normalizedReleases;
         render();
         renderReleases();
         setStatus("保存しました。サイトへの反映は少し待つことがあります。");
@@ -575,13 +538,13 @@
     }
 
     document.getElementById("add").addEventListener("click", () => {
-      links.push({ title: "", url: "" });
+      links.push({ id: Catalog.freshId(), title: "", url: "", description: "" });
       render();
       list.lastElementChild?.querySelector("input")?.focus();
     });
     document.getElementById("add-release").addEventListener("click", () => {
       const today = new Date().toLocaleDateString("sv-SE");
-      releases.unshift({ date: today, app: "", body: "" });
+      releases.unshift({ id: Catalog.freshId(), date: today, app: "", title: "", body: "" });
       renderReleases();
       releaseList.firstElementChild?.querySelectorAll("input")[1]?.focus();
     });
@@ -613,17 +576,13 @@
     function loadEditorData() {
       if (editorLoaded) return;
       editorLoaded = true;
-      Promise.all(["links.txt", "releases.txt"].map((path) =>
-        fetch(path, { cache: "no-store" }).then((response) => {
-          if (!response.ok) throw new Error(response.status);
-          return response.text();
-        })
-      ))
-        .then(([linksText, releasesText]) => {
-          links = parseLinks(linksText);
-          releases = parseReleases(releasesText);
+      Promise.all([Catalog.load("site"), Catalog.load("release")])
+        .then(([currentLinks, currentReleases]) => {
+          links = currentLinks;
+          releases = currentReleases;
           render();
           renderReleases();
+          document.getElementById("save").disabled = false;
           setStatus(getToken() ? "" : "編集はそのままできます。保存のときにトークン設定が必要です。");
           if (!getToken()) document.getElementById("token-details").open = true;
         })

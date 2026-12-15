@@ -17,9 +17,9 @@
       color: #111827;
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       min-height: 100vh;
-      padding: 24px;
+      padding: 48px 24px;
     }
     main {
       width: 100%;
@@ -68,6 +68,42 @@
       font-size: 0.9rem;
       color: #6b7280;
     }
+    .releases {
+      margin-top: 28px;
+      padding: 20px;
+      background: #111827;
+      color: #f9fafb;
+      border-radius: 16px;
+    }
+    .releases h2 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: #9ca3af;
+      margin-bottom: 16px;
+    }
+    .release + .release {
+      border-top: 1px solid #374151;
+      margin-top: 14px;
+      padding-top: 14px;
+    }
+    .release-meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+    .release-date { font-size: 0.78rem; color: #9ca3af; }
+    .release-app {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border: 1px solid #4b5563;
+      border-radius: 999px;
+    }
+    .release-text { font-size: 0.92rem; line-height: 1.65; }
+    .releases .message { color: #9ca3af; }
     .edit {
       display: inline-block;
       margin-top: 20px;
@@ -81,7 +117,14 @@
     <h1>My Links</h1>
     <ul id="links"></ul>
     <p class="message" id="message">読み込み中…</p>
-    <a class="edit" href="edit.html">リンクを編集</a>
+
+    <section class="releases" aria-label="リリースノート">
+      <h2>RELEASE NOTES</h2>
+      <div id="release-list"></div>
+      <p class="message" id="release-message">読み込み中…</p>
+    </section>
+
+    <a class="edit" href="edit.html">リンクとリリースノートを編集</a>
   </main>
 
   <script>
@@ -135,7 +178,58 @@
       }
     }
 
+    function parseReleases(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => {
+          const parts = line.split("|").map((part) => part.trim());
+          if (parts.length < 3) return null;
+          const [date, app, ...rest] = parts;
+          const body = rest.join(" | ");
+          return date && app && body ? { date, app, body } : null;
+        })
+        .filter(Boolean);
+    }
+
+    async function renderReleases() {
+      const list = document.getElementById("release-list");
+      const message = document.getElementById("release-message");
+      try {
+        const response = await fetch("releases.txt", { cache: "no-store" });
+        if (!response.ok) throw new Error(response.status);
+        const releases = parseReleases(await response.text());
+        if (releases.length === 0) {
+          message.textContent = "まだお知らせはありません。";
+          return;
+        }
+        for (const release of releases) {
+          const item = document.createElement("article");
+          item.className = "release";
+          const meta = document.createElement("div");
+          meta.className = "release-meta";
+          const date = document.createElement("span");
+          date.className = "release-date";
+          date.textContent = release.date;
+          const app = document.createElement("span");
+          app.className = "release-app";
+          app.textContent = release.app;
+          const body = document.createElement("p");
+          body.className = "release-text";
+          body.textContent = release.body;
+          meta.append(date, app);
+          item.append(meta, body);
+          list.append(item);
+        }
+        message.remove();
+      } catch {
+        message.textContent = "リリースノートを読み込めませんでした。";
+      }
+    }
+
     renderLinks();
+    renderReleases();
   </script>
 </body>
 </html>

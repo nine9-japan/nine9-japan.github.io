@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>My Links を編集</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: #fafafa;
+      color: #111827;
+      padding: 32px 20px 64px;
+    }
+    main { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; letter-spacing: -0.01em; }
+    .sub { color: #6b7280; font-size: 0.9rem; margin: 6px 0 24px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 0.75rem; color: #6b7280; margin-bottom: 4px; }
+    input[type="text"], input[type="url"], input[type="password"] {
+      width: 100%;
+      font: inherit;
+      font-size: 1rem;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+      margin-bottom: 10px;
+    }
+    input:focus { outline: 2px solid #111827; outline-offset: 1px; border-color: transparent; }
+    .row-actions { display: flex; gap: 8px; }
+    button {
+      font: inherit;
+      font-size: 0.9rem;
+      padding: 9px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+      background: #fff;
+      color: #111827;
+      cursor: pointer;
+    }
+    button:hover { border-color: #9ca3af; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    .danger { color: #b91c1c; margin-left: auto; }
+    .primary {
+      background: #111827;
+      border-color: #111827;
+      color: #fff;
+      font-weight: 600;
+      padding: 12px 22px;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 20px 0 8px;
+      flex-wrap: wrap;
+    }
+    .toolbar .primary { margin-left: auto; }
+    #status { min-height: 1.4em; font-size: 0.9rem; color: #374151; margin-top: 10px; }
+    #status.error { color: #b91c1c; }
+    details { margin-top: 28px; color: #374151; font-size: 0.9rem; }
+    summary { cursor: pointer; color: #6b7280; }
+    .token-box { margin-top: 14px; }
+    .token-box p, .token-box li { line-height: 1.7; }
+    .token-box ol { padding-left: 1.3em; margin: 8px 0 14px; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #374151; margin: 4px 0 12px; }
+    .check label { margin: 0; font-size: 0.9rem; color: inherit; }
+    a { color: #111827; }
+    .back { display: inline-block; margin-top: 24px; font-size: 0.85rem; color: #6b7280; }
+    code { font-size: 0.85em; background: #f3f4f6; padding: 1px 5px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>My Links を編集</h1>
+    <p class="sub">タイトルとURLを直して、保存するだけです。</p>
+
+    <div id="list"></div>
+
+    <div class="toolbar">
+      <button type="button" id="add">＋ リンクを追加</button>
+      <button type="button" class="primary" id="save">保存</button>
+    </div>
+    <p id="status" role="status">読み込み中…</p>
+
+    <details id="token-details">
+      <summary>保存用トークンの設定（最初の1回だけ）</summary>
+      <div class="card token-box">
+        <p>GitHubへ直接保存するために、このリポジトリ専用のトークンが1つ必要です。</p>
+        <ol>
+          <li><a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">GitHubのトークン設定</a>で「Generate new token」を選ぶ</li>
+          <li>Repository access は <code>Only select repositories</code> で <code>nine9-japan.github.io</code> だけを選ぶ</li>
+          <li>Repository permissions の <code>Contents</code> だけを <code>Read and write</code> にする</li>
+          <li>作ったトークンを下に貼る</li>
+        </ol>
+        <label for="token">トークン</label>
+        <input type="password" id="token" autocomplete="off" placeholder="github_pat_…">
+        <div class="check">
+          <input type="checkbox" id="remember" checked>
+          <label for="remember">このブラウザに保存する</label>
+        </div>
+        <div class="row-actions">
+          <button type="button" id="save-token">トークンを設定</button>
+          <button type="button" id="forget-token">保存済みを消す</button>
+        </div>
+        <p style="margin-top:12px;color:#6b7280">トークンの送信先はGitHubだけで、チャットや他のサイトには送りません。</p>
+      </div>
+    </details>
+
+    <a class="back" href="./">← リンク集に戻る</a>
+  </main>
+
+  <script>
+    const OWNER = "nine9-japan";
+    const REPO = "nine9-japan.github.io";
+    const PATH = "links.txt";
+    const TOKEN_KEY = "my-links-github-token";
+    const HEADER = [
+      "# ここを編集するだけで、リンク集が変わります。",
+      "# 1行に1つ「タイトル | URL」の形で書いてください。",
+      "# 行を増やす＝リンク追加、行を消す＝削除、行の順番＝表示の順番です。",
+      "# # で始まる行と空行は無視されます。",
+      ""
+    ].join("\n");
+
+    let links = [];
+    let memoryToken = "";
+
+    const list = document.getElementById("list");
+    const status = document.getElementById("status");
+
+    function setStatus(text, isError = false) {
+      status.textContent = text;
+      status.classList.toggle("error", isError);
+    }
+
+    function parseLinks(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => {
+          const separator = line.indexOf("|");
+          if (separator === -1) return null;
+          return {
+            title: line.slice(0, separator).trim(),
+            url: line.slice(separator + 1).trim()
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function render() {
+      list.replaceChildren();
+      links.forEach((link, index) => {
+        const card = document.createElement("section");
+        card.className = "card";
+
+        const titleLabel = document.createElement("label");
+        titleLabel.textContent = "タイトル";
+        const title = document.createElement("input");
+        title.type = "text";
+        title.value = link.title;
+        title.placeholder = "例：大学ノート庫";
+        title.addEventListener("input", () => { links[index].title = title.value; });
+
+        const urlLabel = document.createElement("label");
+        urlLabel.textContent = "URL";
+        const url = document.createElement("input");
+        url.type = "url";
+        url.value = link.url;
+        url.placeholder = "https://…";
+        url.addEventListener("input", () => { links[index].url = url.value; });
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+
+        const up = document.createElement("button");
+        up.type = "button";
+        up.textContent = "↑";
+        up.title = "上へ";
+        up.disabled = index === 0;
+        up.addEventListener("click", () => {
+          [links[index - 1], links[index]] = [links[index], links[index - 1]];
+          render();
+        });
+
+        const down = document.createElement("button");
+        down.type = "button";
+        down.textContent = "↓";
+        down.title = "下へ";
+        down.disabled = index === links.length - 1;
+        down.addEventListener("click", () => {
+          [links[index + 1], links[index]] = [links[index], links[index + 1]];
+          render();
+        });
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "削除";
+        remove.addEventListener("click", () => {
+          links.splice(index, 1);
+          render();
+        });
+
+        actions.append(up, down, remove);
+        card.append(titleLabel, title, urlLabel, url, actions);
+        list.append(card);
+      });
+    }
+
+    function getToken() {
+      return memoryToken || localStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function toBase64(text) {
+      const bytes = new TextEncoder().encode(text);
+      let binary = "";
+      bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+      return btoa(binary);
+    }
+
+    async function github(path, options = {}) {
+      const response = await fetch(`https://api.github.com${path}`, {
+        ...options,
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${getToken()}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(options.headers || {})
+        }
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || `GitHubエラー（${response.status}）`);
+      }
+      return response.json();
+    }
+
+    async function save() {
+      const cleaned = links.map((link) => ({
+        title: link.title.trim().replaceAll("|", "｜"),
+        url: link.url.trim()
+      }));
+      if (cleaned.some((link) => !link.title || !/^https?:\/\//i.test(link.url))) {
+        setStatus("タイトルと、https:// から始まるURLを全部入れてください。", true);
+        return;
+      }
+      if (!getToken()) {
+        document.getElementById("token-details").open = true;
+        setStatus("先に下の「保存用トークンの設定」を1回だけお願いします。", true);
+        document.getElementById("token").focus();
+        return;
+      }
+
+      const button = document.getElementById("save");
+      button.disabled = true;
+      setStatus("保存中…");
+      try {
+        const current = await github(`/repos/${OWNER}/${REPO}/contents/${PATH}?ref=main`);
+        const content = HEADER + "\n" + cleaned.map((link) => `${link.title} | ${link.url}`).join("\n") + "\n";
+        await github(`/repos/${OWNER}/${REPO}/contents/${PATH}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: "Update links",
+            content: toBase64(content),
+            sha: current.sha,
+            branch: "main"
+          })
+        });
+        links = cleaned;
+        render();
+        setStatus("保存しました。サイトへの反映は少し待つことがあります。");
+      } catch (error) {
+        setStatus(`保存できませんでした：${error.message}`, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("add").addEventListener("click", () => {
+      links.push({ title: "", url: "" });
+      render();
+      list.lastElementChild?.querySelector("input")?.focus();
+    });
+    document.getElementById("save").addEventListener("click", save);
+    document.getElementById("save-token").addEventListener("click", () => {
+      const token = document.getElementById("token").value.trim();
+      if (!token) {
+        setStatus("トークンを貼ってください。", true);
+        return;
+      }
+      memoryToken = token;
+      if (document.getElementById("remember").checked) {
+        localStorage.setItem(TOKEN_KEY, token);
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+      }
+      document.getElementById("token").value = "";
+      setStatus("トークンを設定しました。そのまま保存できます。");
+    });
+    document.getElementById("forget-token").addEventListener("click", () => {
+      memoryToken = "";
+      localStorage.removeItem(TOKEN_KEY);
+      document.getElementById("token").value = "";
+      setStatus("保存済みトークンを消しました。");
+    });
+
+    fetch("links.txt", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error(response.status);
+        return response.text();
+      })
+      .then((text) => {
+        links = parseLinks(text);
+        render();
+        setStatus(getToken() ? "" : "編集はそのままできます。保存のときにトークン設定が必要です。");
+        if (!getToken()) document.getElementById("token-details").open = true;
+      })
+      .catch(() => setStatus("links.txt を読み込めませんでした。", true));
+  </script>
+</body>
+</html>

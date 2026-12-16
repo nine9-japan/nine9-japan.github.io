@@ -1,5 +1,6 @@
 # アプリの更新履歴。上に書いたものほど上に表示されます。
 # 1行に1件のJSON。idは詳細ページのURLに使われます。
 
+{"id":"entry-4b1b132f-df8c-4a88-8bc3-eeffdb1d356a","date":"2026-12-16","app":"Soletto","title":"検索を改善しました。","body":"検索APIで情報を返す際に、ページ内部まで返すことで検索の正確度が上昇いたしました。\nまた、それに伴い品質の一定化の為、AIで駆動するものすべてをSarasina aiに変更いたしました。","images":[{"src":"assets/catalog-images/90c109b49aab461139c793ed00b64d96a42730ae9f1e3129d417205b53878a7c.webp","alt":"以前の検索方法"},{"src":"assets/catalog-images/319483307d1984b9486f99422fcfb76f48d1582e41bc56644c75cffc37f8c0e8.webp","alt":"改善した検索方法"}]}
 {"id":"my-links-guides-and-release-details","date":"2026-12-15","app":"My Links","title":"サイト紹介と更新の詳細ページを追加","body":"・ホームのリンクを押すと、サイトの紹介と移動先が表示されます。\n・更新履歴をアプリ名やキーワードで検索し、個別の変更点を開けます。\n・編集画面で、サイトの紹介文とリリースの見出しを入力できるようになりました。"}
 {"id":"release-1ry0dl4","date":"2026-12-15","app":"My Links","title":"リンクとリリースノートの編集画面を追加","body":"リンクとリリースノートを編集できる画面を追加しました。"}
